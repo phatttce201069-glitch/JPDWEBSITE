@@ -1,9 +1,10 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Volume2, Lightbulb, BookOpen, Layers, CheckCircle2, Sparkles, Loader2 } from "lucide-react";
+import { Volume2, Lightbulb, BookOpen, Layers, CheckCircle2, Sparkles, Loader2, PenTool } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ProgressLine } from "@/components/progress-line";
 import { QuizPanel, type QuizItem } from "@/components/quiz-panel";
+import { WritingPad } from "@/components/writing-pad";
 import {
   KANA_ROWS,
   KANA_VOWELS,
@@ -413,16 +414,7 @@ function KanjiList({ glyphs, known, onOpen }: { glyphs: Glyph[]; known: string[]
   );
 }
 
-function StudyGlyph({
-  glyph,
-  index,
-  total,
-  known,
-  onBack,
-  onPrev,
-  onNext,
-  onKnown,
-}: {
+type StudyGlyphProps = {
   glyph: Glyph;
   index: number;
   total: number;
@@ -431,23 +423,27 @@ function StudyGlyph({
   onPrev: () => void;
   onNext: () => void;
   onKnown: (known: boolean) => void;
-}) {
-  if (glyph.type === "kanji") {
-    return (
-      <StudyKanjiGlyph
-        glyph={glyph}
-        index={index}
-        total={total}
-        known={known}
-        onBack={onBack}
-        onPrev={onPrev}
-        onNext={onNext}
-        onKnown={onKnown}
-      />
-    );
-  }
+};
 
+function StudyGlyph(props: StudyGlyphProps) {
+  if (props.glyph.type === "kanji") {
+    return <StudyKanjiGlyph {...props} />;
+  }
+  return <StudyKanaGlyph {...props} />;
+}
+
+function StudyKanaGlyph({
+  glyph,
+  index,
+  total,
+  known,
+  onBack,
+  onPrev,
+  onNext,
+  onKnown,
+}: StudyGlyphProps) {
   const [open, setOpen] = useState(false);
+  const [showPad, setShowPad] = useState(false);
   useEffect(() => setOpen(false), [glyph.char, glyph.type]);
 
   useEffect(() => {
@@ -463,11 +459,17 @@ function StudyGlyph({
       } else if (e.key === " ") {
         e.preventDefault();
         setOpen((v) => !v);
+      } else if (e.key.toLowerCase() === "a") {
+        e.preventDefault();
+        speakJapanese(glyph.char);
+      } else if (e.key.toLowerCase() === "w") {
+        e.preventDefault();
+        setShowPad((v) => !v);
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [index, total, onPrev, onNext]);
+  }, [index, total, glyph.char, onPrev, onNext]);
 
   return (
     <section className="mt-6">
@@ -482,14 +484,29 @@ function StudyGlyph({
       <ProgressLine value={index + 1} max={total} />
       <div className="mt-5 rounded-md border border-line bg-sheet px-6 py-10 text-center">
         <p className="jp text-8xl leading-none font-medium">{glyph.char}</p>
-        <button
-          type="button"
-          className="mx-auto mt-6 flex min-h-11 items-center gap-2 text-sm text-stone hover:text-ink cursor-pointer"
-          onClick={() => speakJapanese(glyph.char)}
-        >
-          <Volume2 className="size-4" />
-          Nghe phát âm
-        </button>
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+          <button
+            type="button"
+            className="inline-flex min-h-10 items-center gap-2 rounded-full border border-line bg-paper px-3.5 text-sm text-stone hover:text-ink cursor-pointer"
+            onClick={() => speakJapanese(glyph.char)}
+          >
+            <Volume2 className="size-4" />
+            Nghe phát âm
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowPad((v) => !v)}
+            className={cn(
+              "inline-flex min-h-10 items-center gap-2 rounded-full border px-3.5 text-sm font-medium transition-colors cursor-pointer",
+              showPad
+                ? "border-seal/40 bg-seal/10 text-seal"
+                : "border-line bg-paper text-stone hover:text-ink",
+            )}
+          >
+            <PenTool className="size-4" />
+            <span>{showPad ? "Ẩn bảng tập viết" : "Tập viết chữ này"}</span>
+          </button>
+        </div>
         <div className="mt-6 border-t border-line pt-5">
           <button type="button" className="min-h-11 w-full cursor-pointer" onClick={() => setOpen((value) => !value)}>
             {open ? (
@@ -503,6 +520,9 @@ function StudyGlyph({
           </button>
         </div>
       </div>
+
+      {showPad ? <WritingPad character={glyph.char} /> : null}
+
       <div className="mt-4 grid grid-cols-2 gap-2">
         <Button onClick={onPrev} disabled={index === 0}>
           Trước
@@ -514,6 +534,13 @@ function StudyGlyph({
       <Button className="mt-2 w-full" tone={known ? "line" : "seal"} onClick={() => onKnown(!known)}>
         {known ? "Bỏ đánh dấu đã nhớ" : "Đã nhớ chữ này"}
       </Button>
+      <p className="mt-3 hidden text-center text-[11px] text-stone sm:block">
+        Phím tắt: <kbd className="rounded border border-line bg-sheet px-1 font-mono">Space</kbd> xem đọc ·{" "}
+        <kbd className="rounded border border-line bg-sheet px-1 font-mono">←</kbd>{" "}
+        <kbd className="rounded border border-line bg-sheet px-1 font-mono">→</kbd> chuyển chữ ·{" "}
+        <kbd className="rounded border border-line bg-sheet px-1 font-mono">A</kbd> nghe âm ·{" "}
+        <kbd className="rounded border border-line bg-sheet px-1 font-mono">W</kbd> tập viết
+      </p>
     </section>
   );
 }
@@ -527,25 +554,39 @@ function StudyKanjiGlyph({
   onPrev,
   onNext,
   onKnown,
-}: {
-  glyph: Glyph;
-  index: number;
-  total: number;
-  known: boolean;
-  onBack: () => void;
-  onPrev: () => void;
-  onNext: () => void;
-  onKnown: (known: boolean) => void;
-}) {
+}: StudyGlyphProps) {
   const [aiData, setAiData] = useState<KanjiAiExplanation | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [showAi, setShowAi] = useState(false);
+  const [showPad, setShowPad] = useState(false);
 
   useEffect(() => {
     setAiData(null);
     setShowAi(false);
     setAiLoading(false);
   }, [glyph.char]);
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.key === "ArrowLeft" && index > 0) {
+        e.preventDefault();
+        onPrev();
+      } else if (e.key === "ArrowRight" && index < total - 1) {
+        e.preventDefault();
+        onNext();
+      } else if (e.key.toLowerCase() === "a") {
+        e.preventDefault();
+        speakJapanese(glyph.char);
+      } else if (e.key.toLowerCase() === "w") {
+        e.preventDefault();
+        setShowPad((v) => !v);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [index, total, glyph.char, onPrev, onNext]);
 
   async function handleAiExplain() {
     if (aiData) {
@@ -576,18 +617,33 @@ function StudyKanjiGlyph({
 
       {/* Main Kanji Hero Card */}
       <div className="mt-5 rounded-2xl border border-line bg-sheet p-6 text-center shadow-xs">
-        <div className="flex justify-between items-start">
+        <div className="flex flex-wrap justify-between items-start gap-2">
           <span className="rounded-md bg-mist px-2.5 py-1 text-xs font-semibold text-stone font-mono">
             {glyph.row} · {glyph.strokes || 0} nét
           </span>
-          <button
-            type="button"
-            className="flex items-center gap-1.5 rounded-full border border-line bg-paper px-3 py-1 text-xs text-stone hover:text-ink cursor-pointer transition"
-            onClick={() => speakJapanese(glyph.char)}
-          >
-            <Volume2 className="size-3.5" />
-            <span>Phát âm</span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setShowPad((v) => !v)}
+              className={cn(
+                "flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium cursor-pointer transition",
+                showPad
+                  ? "border-seal/40 bg-seal/10 text-seal"
+                  : "border-line bg-paper text-stone hover:text-ink",
+              )}
+            >
+              <PenTool className="size-3.5" />
+              <span>{showPad ? "Ẩn tập viết" : "Tập viết"}</span>
+            </button>
+            <button
+              type="button"
+              className="flex items-center gap-1.5 rounded-full border border-line bg-paper px-3 py-1 text-xs text-stone hover:text-ink cursor-pointer transition"
+              onClick={() => speakJapanese(glyph.char)}
+            >
+              <Volume2 className="size-3.5" />
+              <span>Phát âm</span>
+            </button>
+          </div>
         </div>
 
         <p className="jp text-8xl md:text-9xl my-4 font-semibold text-ink tracking-tight">
@@ -610,6 +666,9 @@ function StudyKanjiGlyph({
           </div>
         ) : null}
       </div>
+
+      {/* Bảng tập viết nét Kanji trực tiếp */}
+      {showPad ? <WritingPad character={glyph.char} strokesHint={glyph.strokes} /> : null}
 
       {/* Mnemonic Memory Hook */}
       {glyph.mnemonic ? (
@@ -786,6 +845,12 @@ function StudyKanjiGlyph({
       >
         {known ? "✓ Bỏ đánh dấu đã thuộc" : "Đánh dấu: Đã thuộc chữ này"}
       </Button>
+      <p className="mt-3 hidden text-center text-[11px] text-stone sm:block">
+        Phím tắt: <kbd className="rounded border border-line bg-sheet px-1 font-mono">←</kbd>{" "}
+        <kbd className="rounded border border-line bg-sheet px-1 font-mono">→</kbd> chuyển chữ ·{" "}
+        <kbd className="rounded border border-line bg-sheet px-1 font-mono">A</kbd> nghe âm ·{" "}
+        <kbd className="rounded border border-line bg-sheet px-1 font-mono">W</kbd> bảng tập viết
+      </p>
     </section>
   );
 }
