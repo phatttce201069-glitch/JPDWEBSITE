@@ -22,6 +22,18 @@
   html {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  html.dark {
+    --color-paper: #161412;
+    --color-sheet: #201d19;
+    --color-ink: #f3ede4;
+    --color-stone: #a99f92;
+    --color-line: #342f28;
+    --color-seal: #e25b49;
+    --color-mist: #29251f;
+    color-scheme: dark;
   }
 
   body {
@@ -31,11 +43,18 @@
     color: var(--color-ink);
     font-family: var(--font-sans);
     line-height: 1.5;
+    transition: background-color 180ms ease, color 180ms ease;
   }
 
   button:not(:disabled),
   [role="button"]:not(:disabled) {
     cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-seal);
+    outline-offset: 2px;
+    border-radius: 4px;
   }
 
   h1,
@@ -56,6 +75,14 @@
 @utility display {
   font-family: var(--font-display);
   font-optical-sizing: auto;
+}
+
+@utility no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
