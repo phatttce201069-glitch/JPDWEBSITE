@@ -107,11 +107,11 @@ export function ReadingQuiz({ passage, onNextPassage, onComplete, nextPassageLab
                 {isSubmitted && (
                   <div className="shrink-0">
                     {isCorrect ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold text-emerald-700">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                         <CheckCircle2 className="size-3.5" /> Đúng
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/10 px-2 py-0.5 text-xs font-semibold text-rose-700">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/10 px-2 py-0.5 text-xs font-semibold text-rose-700 dark:text-rose-300">
                         <XCircle className="size-3.5" /> Sai
                       </span>
                     )}
@@ -132,10 +132,10 @@ export function ReadingQuiz({ passage, onNextPassage, onComplete, nextPassageLab
                   if (isSubmitted) {
                     if (isTheAnswer) {
                       optionStyle =
-                        "border-emerald-500 bg-emerald-500/15 text-emerald-950 font-semibold ring-1 ring-emerald-500";
+                        "border-emerald-500 bg-emerald-500/15 text-emerald-950 dark:text-emerald-200 font-semibold ring-1 ring-emerald-500";
                     } else if (isPicked && !isTheAnswer) {
                       optionStyle =
-                        "border-rose-500 bg-rose-500/15 text-rose-950 line-through";
+                        "border-rose-500 bg-rose-500/15 text-rose-950 dark:text-rose-200 line-through";
                     } else {
                       optionStyle = "border-line/40 bg-paper/40 text-stone/70";
                     }

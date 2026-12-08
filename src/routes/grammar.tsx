@@ -3,13 +3,16 @@ import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   BookOpen,
+  Check,
   CheckCircle2,
   ChevronRight,
   Languages,
   RotateCcw,
+  Search,
   Sparkles,
   Target,
   Volume2,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ProgressLine } from "@/components/progress-line";
@@ -18,6 +21,7 @@ import { buildGrammarDrill, type ExamQuestion } from "@/lib/study/exam";
 import { useStudy } from "@/lib/study/store";
 import { speakJapanese } from "@/lib/study/speech";
 import { getOptionReading, getSentenceReading, hasKanji, isViToJpQuestion } from "@/lib/study/kana-reading";
+import { foldVi } from "@/lib/study/romaji";
 import type { GrammarLesson, GrammarPoint, GrammarSearch } from "@/lib/study/types";
 import { cn } from "@/lib/cn";
 import { QuestionExplanationPanel } from "@/components/question-explanation";
@@ -71,8 +75,11 @@ function GrammarPage() {
   };
   const navigate = useNavigate({ from: "/grammar" });
   const setLast = useStudy((state) => state.setLast);
+  const knownGrammar = useStudy((state) => state.knownGrammar ?? []);
+  const setGrammarKnown = useStudy((state) => state.setGrammarKnown);
   const [showReading, setShowReading] = useState(false);
   const [courseFilter, setCourseFilter] = useState<"all" | "JPD113" | "JPD123">("all");
+  const [grammarQuery, setGrammarQuery] = useState("");
 
   const found = search.point ? pointById(search.point) : null;
   const lesson = (search.lesson ? grammar.find((item) => item.id === search.lesson) : null) ?? found?.lesson ?? null;
@@ -143,13 +150,26 @@ function GrammarPage() {
             <span className="text-xs text-stone">{found.lesson.subtitle}</span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               className="text-xs text-stone hover:text-ink underline-offset-2 hover:underline cursor-pointer"
               onClick={() => setShowReading((value) => !value)}
             >
               {showReading ? "Ẩn cách đọc" : "Hiện cách đọc ví dụ"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setGrammarKnown(point.id, !knownGrammar.includes(point.id))}
+              className={cn(
+                "inline-flex min-h-8 items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
+                knownGrammar.includes(point.id)
+                  ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                  : "border-line bg-sheet text-stone hover:text-ink",
+              )}
+            >
+              <Check className="size-3.5" />
+              <span>{knownGrammar.includes(point.id) ? "Đã nắm vững" : "Đánh dấu đã nắm"}</span>
             </button>
             <Button
               tone="ghost"
@@ -316,13 +336,13 @@ function GrammarPage() {
         >
           ← Tất cả bài ngữ pháp
         </button>
-        <div className="mt-3 flex items-center gap-2">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           <span
             className={cn(
               "rounded px-2 py-0.5 text-xs font-mono font-medium border",
               Number(lesson.id) <= 3
-                ? "bg-sky-500/10 text-sky-800 border-sky-500/30"
-                : "bg-amber-500/10 text-amber-800 border-amber-500/30",
+                ? "bg-sky-500/10 text-sky-800 dark:text-sky-300 border-sky-500/30"
+                : "bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/30",
             )}
           >
             {Number(lesson.id) <= 3 ? "JPD113 · Tiếng Nhật 1" : "JPD123 · Tiếng Nhật 2"}
@@ -371,10 +391,15 @@ function GrammarPage() {
                 className="min-w-0 flex-1 text-left cursor-pointer"
                 onClick={() => setSearch({ point: point.id, drill: false })}
               >
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs font-mono text-stone tabular-nums">
                     Phần {String(index + 1).padStart(2, "0")}
                   </span>
+                  {knownGrammar.includes(point.id) ? (
+                    <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                      <Check className="size-2.5" /> Đã nắm
+                    </span>
+                  ) : null}
                   {point.chips?.length ? (
                     <div className="hidden sm:flex items-center gap-1">
                       {point.chips.slice(0, 3).map((chip, cIdx) => (
@@ -441,46 +466,69 @@ function GrammarPage() {
         </div>
       </div>
 
-      {/* Course Filter Tabs */}
-      <div className="mt-6 flex flex-wrap items-center gap-2 border-b border-line pb-3">
-        <button
-          type="button"
-          onClick={() => setCourseFilter("all")}
-          className={cn(
-            "px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-colors cursor-pointer",
-            courseFilter === "all"
-              ? "bg-ink text-paper"
-              : "bg-sheet text-stone hover:text-ink border border-line",
-          )}
-        >
-          Tất cả (Bài 1–7)
-        </button>
-        <button
-          type="button"
-          onClick={() => setCourseFilter("JPD113")}
-          className={cn(
-            "flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-colors cursor-pointer",
-            courseFilter === "JPD113"
-              ? "bg-ink text-paper"
-              : "bg-sheet text-stone hover:text-ink border border-line",
-          )}
-        >
-          <span>JPD113 (Bài 1–3)</span>
-          <span className="text-[11px] opacity-80">· Tiếng Nhật 1</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setCourseFilter("JPD123")}
-          className={cn(
-            "flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-colors cursor-pointer",
-            courseFilter === "JPD123"
-              ? "bg-ink text-paper"
-              : "bg-sheet text-stone hover:text-ink border border-line",
-          )}
-        >
-          <span>JPD123 (Bài 4–7)</span>
-          <span className="text-[11px] opacity-80">· Tiếng Nhật 2</span>
-        </button>
+      {/* Course Filter Tabs & Quick Search */}
+      <div className="mt-6 flex flex-col gap-3 border-b border-line pb-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setCourseFilter("all")}
+            className={cn(
+              "px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-colors cursor-pointer",
+              courseFilter === "all"
+                ? "bg-ink text-paper"
+                : "bg-sheet text-stone hover:text-ink border border-line",
+            )}
+          >
+            Tất cả (Bài 1–7)
+          </button>
+          <button
+            type="button"
+            onClick={() => setCourseFilter("JPD113")}
+            className={cn(
+              "flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-colors cursor-pointer",
+              courseFilter === "JPD113"
+                ? "bg-ink text-paper"
+                : "bg-sheet text-stone hover:text-ink border border-line",
+            )}
+          >
+            <span>JPD113 (Bài 1–3)</span>
+            <span className="text-[11px] opacity-80">· Tiếng Nhật 1</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setCourseFilter("JPD123")}
+            className={cn(
+              "flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-colors cursor-pointer",
+              courseFilter === "JPD123"
+                ? "bg-ink text-paper"
+                : "bg-sheet text-stone hover:text-ink border border-line",
+            )}
+          >
+            <span>JPD123 (Bài 4–7)</span>
+            <span className="text-[11px] opacity-80">· Tiếng Nhật 2</span>
+          </button>
+        </div>
+
+        <div className="relative sm:w-64">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-stone" />
+          <input
+            type="text"
+            value={grammarQuery}
+            onChange={(e) => setGrammarQuery(e.target.value)}
+            placeholder="Tìm mẫu câu, công thức..."
+            className="w-full rounded-lg border border-line bg-sheet py-1.5 pr-8 pl-8 text-xs text-ink placeholder:text-stone/70 focus:border-ink/40 focus:outline-none sm:text-sm"
+          />
+          {grammarQuery ? (
+            <button
+              type="button"
+              onClick={() => setGrammarQuery("")}
+              aria-label="Xóa từ khóa ngữ pháp"
+              className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-stone hover:text-ink"
+            >
+              <X className="size-3.5" />
+            </button>
+          ) : null}
+        </div>
       </div>
 
       {/* Thông báo hướng dẫn nhanh */}
@@ -498,11 +546,34 @@ function GrammarPage() {
         {grammar
           .filter((item) => {
             const num = Number(item.id);
-            if (courseFilter === "JPD113") return num <= 3;
-            if (courseFilter === "JPD123") return num >= 4;
-            return true;
+            if (courseFilter === "JPD113" && num > 3) return false;
+            if (courseFilter === "JPD123" && num < 4) return false;
+            const q = foldVi(grammarQuery).toLowerCase().trim();
+            if (!q) return true;
+            return (
+              foldVi(item.title).toLowerCase().includes(q) ||
+              foldVi(item.description).toLowerCase().includes(q) ||
+              item.points.some(
+                (p) =>
+                  foldVi(p.structure_jp).toLowerCase().includes(q) ||
+                  foldVi(p.structure_vi).toLowerCase().includes(q) ||
+                  foldVi(p.formula).toLowerCase().includes(q),
+              )
+            );
           })
-          .map((item) => (
+          .map((item) => {
+            const q = foldVi(grammarQuery).toLowerCase().trim();
+            const visiblePoints = q
+              ? item.points.filter(
+                  (p) =>
+                    foldVi(p.structure_jp).toLowerCase().includes(q) ||
+                    foldVi(p.structure_vi).toLowerCase().includes(q) ||
+                    foldVi(p.formula).toLowerCase().includes(q) ||
+                    foldVi(item.title).toLowerCase().includes(q),
+                )
+              : item.points;
+            const masteredInLesson = item.points.filter((p) => knownGrammar.includes(p.id)).length;
+            return (
           <li
             key={item.id}
             className="rounded-xl border border-line bg-sheet/40 p-5 sm:p-6 transition-all hover:border-stone/40 shadow-2xs"
@@ -510,13 +581,13 @@ function GrammarPage() {
             {/* Header bài học */}
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
               <div className="flex-1">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span
                     className={cn(
                       "rounded px-2 py-0.5 text-xs font-mono font-medium border",
                       Number(item.id) <= 3
-                        ? "bg-sky-500/10 text-sky-800 border-sky-500/30"
-                        : "bg-amber-500/10 text-amber-800 border-amber-500/30",
+                        ? "bg-sky-500/10 text-sky-800 dark:text-sky-300 border-sky-500/30"
+                        : "bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/30",
                     )}
                   >
                     {Number(item.id) <= 3 ? "JPD113 · Tiếng Nhật 1" : "JPD123 · Tiếng Nhật 2"}
@@ -524,8 +595,10 @@ function GrammarPage() {
                   <span className="rounded bg-paper px-2 py-0.5 text-xs font-mono font-medium text-stone border border-line">
                     {item.subtitle}
                   </span>
-                  <span className="text-xs text-stone">
-                    {item.points.length} phần ngữ pháp
+                  <span className="text-xs text-stone tabular-nums">
+                    {masteredInLesson > 0
+                      ? `${masteredInLesson}/${item.points.length} phần đã nắm`
+                      : `${item.points.length} phần ngữ pháp`}
                   </span>
                 </div>
                 <button
@@ -560,7 +633,7 @@ function GrammarPage() {
               <div className="flex items-center justify-between gap-2 mb-3">
                 <span className="text-xs font-semibold text-stone uppercase tracking-wider inline-flex items-center gap-1.5">
                   <BookOpen className="size-3.5 text-seal" />
-                  Nội dung ngữ pháp trong bài ({item.points.length} phần):
+                  Nội dung ngữ pháp trong bài ({visiblePoints.length} phần):
                 </span>
                 <span className="text-[11px] text-stone hidden sm:inline">
                   Bấm vào phần bạn muốn học
@@ -568,32 +641,45 @@ function GrammarPage() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                {item.points.map((p, pIdx) => (
+                {visiblePoints.map((p, pIdx) => {
+                  const isMastered = knownGrammar.includes(p.id);
+                  return (
                   <button
                     key={p.id}
                     type="button"
                     title={`Học ngữ pháp phần ${pIdx + 1}: ${p.structure_vi} - ${p.structure_jp}`}
-                    className="flex flex-col items-start gap-1.5 rounded-lg border border-line bg-paper p-3 text-left text-xs transition-all hover:border-seal hover:bg-seal/5 hover:shadow-xs cursor-pointer group"
+                    className={cn(
+                      "flex flex-col items-start gap-1.5 rounded-lg border bg-paper p-3 text-left text-xs transition-all hover:border-seal hover:bg-seal/5 hover:shadow-xs cursor-pointer group",
+                      isMastered ? "border-emerald-500/40" : "border-line",
+                    )}
                     onClick={() => setSearch({ lesson: item.id, point: p.id, drill: false })}
                   >
                     <div className="flex items-center justify-between w-full gap-1">
                       <span className="font-semibold text-ink group-hover:text-seal transition-colors line-clamp-1">
-                        Phần {pIdx + 1}: {p.structure_vi}
+                        Phần {item.points.findIndex((orig) => orig.id === p.id) + 1}: {p.structure_vi}
                       </span>
-                      <span className="shrink-0 inline-flex items-center gap-0.5 rounded bg-stone/10 px-1.5 py-0.5 text-[10px] font-medium text-stone group-hover:bg-seal group-hover:text-paper transition-colors">
-                        <span>Học</span>
-                        <ChevronRight className="size-2.5" />
-                      </span>
+                      {isMastered ? (
+                        <span className="shrink-0 inline-flex items-center gap-0.5 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                          <Check className="size-2.5" />
+                        </span>
+                      ) : (
+                        <span className="shrink-0 inline-flex items-center gap-0.5 rounded bg-stone/10 px-1.5 py-0.5 text-[10px] font-medium text-stone group-hover:bg-seal group-hover:text-paper transition-colors">
+                          <span>Học</span>
+                          <ChevronRight className="size-2.5" />
+                        </span>
+                      )}
                     </div>
                     <span className="jp text-xs font-medium text-stone group-hover:text-ink transition-colors truncate max-w-full">
                       {p.structure_jp}
                     </span>
                   </button>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </li>
-        ))}
+            );
+          })}
       </ul>
     </div>
   );
