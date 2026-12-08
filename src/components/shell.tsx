@@ -1,8 +1,9 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowUp, Moon, Sun } from "lucide-react";
+import { ArrowUp, Moon, Search, Sun } from "lucide-react";
 import { bindStudySync } from "@/lib/study/sync";
 import { useStudy } from "@/lib/study/store";
+import { QuickSearchModal } from "@/components/quick-search-modal";
 
 const THEME_KEY = "sumi-theme";
 
@@ -27,6 +28,25 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   const [dark, setDark] = useState(false);
   const [showTop, setShowTop] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+    }
+    function onCustomOpen() {
+      setSearchOpen(true);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("sumi:open-search", onCustomOpen);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("sumi:open-search", onCustomOpen);
+    };
+  }, []);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "auto" });
@@ -102,6 +122,19 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </nav>
             <button
               type="button"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Tra cứu nhanh từ vựng, Kanji, ngữ pháp (Ctrl+K)"
+              title="Tra cứu nhanh (Ctrl+K)"
+              className="flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-line/80 bg-sheet px-2 text-xs font-medium text-stone transition-colors hover:border-ink/30 hover:text-ink sm:px-2.5"
+            >
+              <Search className="size-4" />
+              <span className="hidden md:inline">Tra nhanh</span>
+              <kbd className="hidden rounded border border-line bg-paper px-1 text-[10px] font-mono text-stone/80 md:inline">
+                ⌘K
+              </kbd>
+            </button>
+            <button
+              type="button"
               onClick={toggleTheme}
               aria-label={dark ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"}
               title={dark ? "Chế độ sáng" : "Chế độ tối (bảo vệ mắt)"}
@@ -113,6 +146,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       <main className="mx-auto w-full max-w-3xl px-4 py-6 pb-36 sm:px-5 sm:py-8">{children}</main>
+
+      <QuickSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
 
       {showTop ? (
         <button
